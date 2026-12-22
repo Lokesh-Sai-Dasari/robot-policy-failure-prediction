@@ -88,7 +88,26 @@ Runs are seeded: the same seed gives the same resamples of the demonstrations, t
 
 ## Results
 
-Pending the full run.
+One full run (`python run.py --full --device cpu`, 22 December 2026, a 32-core CPU node, 94.9 minutes, 22,000 simulated attempts). The complete tables are in [`RESULTS.md`](RESULTS.md).
+
+**The short answer: the policy's own uncertainty gives a real but weak early warning, and a simpler check does better.**
+
+The policy solved the task in 59.1% of 10,000 ordinary attempts. The table shows how well each signal, computed from the start of an attempt only, predicts that the attempt will fail (AUROC with 95% intervals; 0.5 is a coin flip).
+
+| Signal | First 2 seconds | First 5 seconds |
+|---|---|---|
+| Ensemble disagreement (the method) | 0.564 [0.553, 0.576] | 0.602 [0.591, 0.613] |
+| Distance to training states (kNN) | 0.580 [0.568, 0.591] | 0.634 [0.623, 0.646] |
+| Action jerk (single model) | 0.564 [0.553, 0.575] | 0.614 [0.603, 0.625] |
+| Commanded step size (single model) | 0.476 [0.464, 0.487] | 0.444 [0.433, 0.455] |
+| Random score | 0.499 [0.487, 0.510] | 0.507 [0.496, 0.519] |
+
+- **Disagreement beats chance, but not the baselines.** It is clearly above the random score, yet the distance to the training states is ahead of it by 0.032 from the first 5 seconds (interval 0.020 to 0.044). The jerkiness of one policy's commands is slightly ahead too. Training five policies did not buy a better warning than checking how familiar the current state is.
+- **Refusing uncertain attempts helps a little.** Refusing the half of attempts with the highest disagreement raised the success rate on the rest from 59.1% to 66.1%. The kNN distance reached 68.3%.
+- **Under unfamiliar conditions, disagreement rises but lags.** It grew by 26% with 16-pixel observation noise and by 19% when the block started 60 pixels outside the demonstrated area. The kNN distance separated those shifted starts from ordinary ones far better (AUROC 0.952 against 0.641).
+- **Near-misses are the hard part.** The policy's median best coverage was 0.952, right on the 95% success line, so many failures look almost the same as successes. When failure means "best coverage below 0.9", the AUROC rises to 0.708 for disagreement and 0.779 for the kNN distance.
+
+The figures and `out/metrics.json` are written by the run and are not committed.
 
 ## Limitations
 
