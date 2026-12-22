@@ -129,6 +129,25 @@ def _worker_run(task: dict) -> dict:
     return run_episode(_W["env"], _W["models"], task, n_exec, n_obs_steps, t_record)
 
 
+def _check_worker_can_start(ctx, init_args: tuple, timeout_s: float = 600.0) -> None:
+    """Start one worker process and make sure it comes up, before building the pool.
+
+    A pool silently replaces a worker that dies while starting, so a start-up
+    error (a broken import, say) turns into an endless loop that never runs a
+    single rollout. One trial process turns that into an immediate error.
+    """
+    p = ctx.Process(target=_worker_init, args=init_args)
+    p.start()
+    p.join(timeout_s)
+    if p.is_alive():
+        p.terminate()
+        p.join()
+        raise RuntimeError(f"a rollout worker did not finish starting within {timeout_s:.0f}s")
+    if p.exitcode != 0:
+        raise RuntimeError(f"a rollout worker failed to start (exit code {p.exitcode}); "
+                           "its error is printed above")
+
+
 def run_rollouts(tasks: list[dict], model_path: str, n_exec: int, n_obs_steps: int, t_record: int,
                  n_workers: int, log=print) -> list[dict]:
     """Run every task; returns the records in task order (independent of scheduling)."""
@@ -156,6 +175,7 @@ def run_rollouts(tasks: list[dict], model_path: str, n_exec: int, n_obs_steps: i
             _note(i + 1)
     else:
         ctx = mp.get_context("spawn")
+        _check_worker_can_start(ctx, init_args)
         chunk = max(1, min(16, n // (n_workers * 8)))
         with ctx.Pool(n_workers, initializer=_worker_init, initargs=init_args) as pool:
             for i, rec in enumerate(pool.imap_unordered(_worker_run, tasks, chunksize=chunk)):

@@ -92,3 +92,37 @@ def test_every_rollout_gets_its_own_seed():
     assert len(set(seeds)) == len(seeds)
     assert [t["idx"] for t in tasks] == list(range(len(tasks)))
     assert conditions[0]["name"] == "in_distribution"
+
+
+def test_failed_opencv_import_leaves_the_search_path_clean(tmp_path, monkeypatch):
+    """A broken OpenCV must not leave its folder on sys.path (it breaks spawned workers)."""
+    import sys
+
+    from failpred.env import import_cv2_or_stub
+
+    fake = tmp_path / "cv2"
+    fake.mkdir()
+    (fake / "__init__.py").write_text(
+        "import os, sys\n"
+        "sys.OpenCV_LOADER = True\n"
+        "sys.path.insert(1, os.path.dirname(os.path.abspath(__file__)))\n"
+        "raise ImportError('libGL.so.1: cannot open shared object file')\n",
+        encoding="utf-8")
+    monkeypatch.delitem(sys.modules, "cv2", raising=False)
+    monkeypatch.setattr(sys, "path", [str(tmp_path)] + list(sys.path))
+    before = list(sys.path)
+
+    assert import_cv2_or_stub() is False
+    assert sys.path == before
+    assert not hasattr(sys, "OpenCV_LOADER")
+    assert "cv2" in sys.modules and not hasattr(sys.modules["cv2"], "__version__")
+
+
+def test_worker_start_check_reports_a_broken_worker():
+    """A worker that cannot start must raise at once instead of looping forever."""
+    import multiprocessing as mp
+
+    from failpred.rollout import _check_worker_can_start
+
+    with pytest.raises(RuntimeError, match="failed to start"):
+        _check_worker_can_start(mp.get_context("spawn"), ("no_such_model_file.pt", 8, 2, 20))

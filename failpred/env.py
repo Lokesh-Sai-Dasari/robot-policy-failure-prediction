@@ -22,19 +22,40 @@ def setup_headless() -> None:
     os.environ.setdefault("MPLBACKEND", "Agg")
 
 
+def import_cv2_or_stub() -> bool:
+    """Import OpenCV, or install an empty stand-in if it cannot load. Returns True if real.
+
+    gym-pusht imports OpenCV at module level but only uses it to draw images. On
+    a bare server OpenCV can fail to load (missing libGL); keypoint observations
+    never render, so an empty stand-in module is enough.
+
+    OpenCV's loader puts its own folder on ``sys.path`` while it loads and only
+    takes it off again when the load succeeds. After a failed load the folder
+    stays there, and because it holds a ``typing`` sub-folder, every process
+    started later with the "spawn" method crashes on ``import typing``. So the
+    search path is put back by hand when the import fails.
+    """
+    import sys
+    import types
+
+    if "cv2" in sys.modules:
+        return hasattr(sys.modules["cv2"], "__version__")
+    saved_path = list(sys.path)
+    try:
+        import cv2  # noqa: F401
+        return True
+    except ImportError:
+        sys.path[:] = saved_path
+        if hasattr(sys, "OpenCV_LOADER"):
+            del sys.OpenCV_LOADER
+        sys.modules["cv2"] = types.ModuleType("cv2")
+        return False
+
+
 def make_env():
     """PushT with keypoint observations. No rendering happens in this mode."""
     setup_headless()
-    try:
-        import cv2  # noqa: F401
-    except ImportError:
-        # gym-pusht imports OpenCV at module level but only uses it to draw images.
-        # On a bare server OpenCV can fail to load (missing libGL); keypoint
-        # observations never render, so an empty stand-in module is enough.
-        import sys
-        import types
-
-        sys.modules["cv2"] = types.ModuleType("cv2")
+    import_cv2_or_stub()
     import gymnasium as gym
     import gym_pusht  # noqa: F401  (registers the environment)
 
