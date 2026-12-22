@@ -1,0 +1,23 @@
+# data, models and run outputs are produced at run time and never committed
+data/
+models/
+out/
+out_*/
+spec.json
+
+# environments and caches
+.venv/
+.venv-*/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.cache/
+.ipynb_checkpoints/
+*.egg-info/
+
+# large binaries, just in case
+*.pt
+*.pth
+*.npz
+*.parquet

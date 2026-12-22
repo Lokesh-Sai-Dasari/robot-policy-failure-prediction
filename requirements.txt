@@ -1,0 +1,16 @@
+# Pinned versions. Tested with Python 3.12.
+# On Linux, `pip install -r requirements.txt` pulls the CUDA build of torch from PyPI.
+torch==2.16.0
+numpy==2.5.5
+pandas==3.1.2
+pyarrow==27.0.0
+huggingface_hub==2.8.0
+certifi==2026.11.20
+gymnasium==1.4.0
+gym-pusht==0.1.8
+pymunk==6.11.1
+pygame==2.6.1
+shapely==2.2.0
+opencv-python==4.14.0.94
+matplotlib==3.11.2
+pytest==9.2.0
